@@ -44,10 +44,11 @@ type RelayDetails struct {
 	CityName                 string              `json:"city_name"`
 	Latitude                 float64             `json:"latitude"`
 	Longitude                float64             `json:"longitude"`
-	ASNumber                 string              `json:"as_number"`
+	ASNumber                 string              `json:"as_number"` // Removed in v7.0, kept for v6.1 servers
+	AS                       string              `json:"as"`        // Added in v6.2
 	ASName                   string              `json:"as_name"`
 	ConsensusWeight          float64             `json:"consensus_weight"`
-	HostName                 string              `json:"host_name"`
+	HostName                 string              `json:"host_name"` // Deprecated in v6.1, kept for v6.1 servers
 	VerifiedHostNames        []string            `json:"verified_host_names"`
 	UnverifiedHostNames      []string            `json:"unverified_host_names"`
 	LastRestarted            string              `json:"last_restarted"`
@@ -55,17 +56,20 @@ type RelayDetails struct {
 	BandwidthBurst           float64             `json:"bandwidth_burst"`
 	ObservedBandwidth        float64             `json:"observed_bandwidth"`
 	AdvertisedBandwidth      float64             `json:"advertised_bandwidth"`
+	OverloadGeneralTimestamp int64               `json:"overload_general_timestamp"` // Added in v8.1
 	ExitPolicy               []string            `json:"exit_policy"`
 	ExitPolicySummary        map[string][]string `json:"exit_policy_summary"`
 	ExitPolicyV6Summary      map[string][]string `json:"exit_policy_v6_summary"`
 	Contact                  string              `json:"contact"`
-	Platfrom                 string              `json:"platform"`
-	Version                  string              `json:"string"`
+	Platform                 string              `json:"platform"`
+	Version                  string              `json:"version"`
 	RecommendedVersion       bool                `json:"recommended_version"`
 	VersionStatus            string              `json:"version_status"`   // Added on April 6, 2018
 	EffectiveFamily          []string            `json:"effective_family"` // Added on July 3, 2015
 	AllegedFamily            []string            `json:"alleged_family"`   // Added on August 25, 2015
 	IndirectFamily           []string            `json:"indirect_family"`  // Added on August 25, 2015
+	FamilyCert               string              `json:"family_cert"`
+	FamilyIDs                []string            `json:"family_ids"`
 	ConsensusWeightFraction  float64             `json:"consensus_weight_fraction"`
 	GuardProbability         float64             `json:"guard_probability"`
 	MiddleProbability        float64             `json:"middle_probability"`
@@ -76,26 +80,31 @@ type RelayDetails struct {
 
 // BridgeDetails document contains detailed information about a bridge
 type BridgeDetails struct {
-	Nickname            string   `json:"nickname"`
-	HashedFingerprint   string   `json:"hashed_fingerprint"`
-	ORAddresses         []string `json:"or_addresses"`
-	LastSeen            string   `json:"last_seen"`
-	FirstSeen           string   `json:"first_seen"`
-	Running             bool     `json:"running"`
-	Flags               []string `json:"flags"`
-	LastRestarted       string   `json:"last_restarted"`
-	AdvertisedBandwidth float64  `json:"advertised_bandwidth"`
-	Platform            string   `json:"platform"`
-	Version             string   `json:"version"`
-	RecommendedVersion  string   `json:"recommended_version"`
-	VersionStatus       string   `json:"version_status"`
-	Transports          []string `json:"transports"`
+	Nickname                 string   `json:"nickname"`
+	HashedFingerprint        string   `json:"hashed_fingerprint"`
+	ORAddresses              []string `json:"or_addresses"`
+	LastSeen                 string   `json:"last_seen"`
+	FirstSeen                string   `json:"first_seen"`
+	Running                  bool     `json:"running"`
+	Flags                    []string `json:"flags"`
+	LastRestarted            string   `json:"last_restarted"`
+	AdvertisedBandwidth      float64  `json:"advertised_bandwidth"`
+	OverloadGeneralTimestamp int64    `json:"overload_general_timestamp"` // Added in v8.1
+	Platform                 string   `json:"platform"`
+	Version                  string   `json:"version"`
+	RecommendedVersion       bool     `json:"recommended_version"`
+	VersionStatus            string   `json:"version_status"`
+	Transports               []string `json:"transports"`
+	Blocklist                []string `json:"blocklist"`            // Added in v8.3
+	BridgedBDistributor      string   `json:"bridgedb_distributor"` // Added in v7.1
+	Contact                  string   `json:"contact"`
+	FamilyCert               string   `json:"family_cert"`
 }
 
 // Details documents are based on network statuses published by the Tor directories, server descriptors published by relays and bridges, and data published by Tor network services TorDNSEL and BridgeDB. Details documents use the most recently published data from these sources, which may lead to contradictions between fields based on different sources in rare edge cases.
 type Details struct {
 	Version                   string          `json:"version"`
-	BuildVersion              string          `json:"build_version"`
+	BuildVersion              string          `json:"build_revision"`
 	NextMajorVersionScheduled string          `json:"next_major_version_scheduled"`
 	RelaysPublished           string          `json:"relays_published"`
 	Relays                    []RelayDetails  `json:"relays"`
@@ -123,18 +132,36 @@ type GraphHistoryBeta struct {
 	Values   []int32 `json:"values"`
 }
 
+// OverloadRateLimits contains the overload ratelimit info of a relay added in v8.1
+type OverloadRateLimits struct {
+	Timestamp          int64 `json:"timestamp"`
+	RateLimit          int64 `json:"rate-limit"`
+	BurstLimit         int64 `json:"burst-limit"`
+	ReadOverloadCount  int64 `json:"read-overload-count"`
+	WriteOverloadCount int64 `json:"write-overload-count"`
+}
+
+// OverloadFDExhausted contains the overload file descriptor exhaustion info of a relay added in v8.1
+type OverloadFDExhausted struct {
+	Timestamp int64 `json:"timestamp"`
+}
+
 // RelayBandwidth object contains bandwidth historical data for a relay
 type RelayBandwidth struct {
-	Fingerprint  string                  `json:"fingerprint"`
-	WriteHistory map[string]GraphHistory `json:"write_history"`
-	ReadHistory  map[string]GraphHistory `json:"read_history"`
+	Fingerprint         string                  `json:"fingerprint"`
+	WriteHistory        map[string]GraphHistory `json:"write_history"`
+	ReadHistory         map[string]GraphHistory `json:"read_history"`
+	OverloadRateLimits  *OverloadRateLimits     `json:"overload_ratelimits"`   // Added in v8.1
+	OverloadFDExhausted *OverloadFDExhausted    `json:"overload_fd_exhausted"` // Added in v8.1
 }
 
 // BridgeBandwidth object contains bandwidth historical data for a bridge
 type BridgeBandwidth struct {
-	Fingerprint  string                  `json:"fingerprint"`
-	WriteHistory map[string]GraphHistory `json:"write_history"`
-	ReadHistory  map[string]GraphHistory `json:"read_history"`
+	Fingerprint         string                  `json:"fingerprint"`
+	WriteHistory        map[string]GraphHistory `json:"write_history"`
+	ReadHistory         map[string]GraphHistory `json:"read_history"`
+	OverloadRateLimits  *OverloadRateLimits     `json:"overload_ratelimits"`   // Added in v8.1
+	OverloadFDExhausted *OverloadFDExhausted    `json:"overload_fd_exhausted"` // Added in v8.1
 }
 
 // Bandwidth documents contain aggregate statistics of a relay's or bridge's consumed bandwidth for different time intervals. Bandwidth documents are only updated when a relay or bridge publishes a new server descriptor, which may take up to 18 hours during normal operation

@@ -6,17 +6,16 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"io/ioutil"
 	"net/http"
 )
 
 const (
 	// OOOURL is the OnionOO endpoint URL
 	oooURL = "https://onionoo.torproject.org/"
-	// OOOVersionMajor is the OnionOO major version
-	oooVersionMajor = 6
-	// OOOVersionMinor is the OnionOO minor version
-	oooVersionMinor = 1
+	// OOOVersionMajor is the OnionOO major version this package targets
+	oooVersionMajor = 8
+	// OOOVersionMinor is the OnionOO minor version this package targets
+	oooVersionMinor = 3
 )
 
 var validParameters = map[string]interface{}{
@@ -24,14 +23,18 @@ var validParameters = map[string]interface{}{
 	"running":             nil,
 	"search":              nil,
 	"lookup":              nil,
-	"fingerprint":         nil,
 	"country":             nil,
 	"as":                  nil,
+	"as_name":             nil,
 	"flag":                nil,
 	"first_seen_days":     nil,
 	"last_seen_days":      nil,
+	"first_seen_since":    nil,
+	"last_seen_since":     nil,
 	"contact":             nil,
 	"family":              nil,
+	"version":             nil,
+	"os":                  nil,
 	"fields":              nil,
 	"order":               nil,
 	"offset":              nil,
@@ -98,7 +101,11 @@ func executeRequest(method string, query map[string]string, lastModifiedSince st
 		return "", err
 	}
 
-	requestURL := fmt.Sprintf("%s%s?%s", oooURL, method, constructQueryParametersString(query))
+	requestURL := fmt.Sprintf("%s%s", oooURL, method)
+	if queryString := constructQueryParametersString(query); queryString != "" {
+		// Servers reject a bare trailing '?' with 400
+		requestURL += "?" + queryString
+	}
 
 	var request *http.Request
 	if request, err = http.NewRequest("GET", requestURL, nil); err != nil {
@@ -132,7 +139,7 @@ func executeRequest(method string, query map[string]string, lastModifiedSince st
 		reader = response.Body
 	}
 
-	body, err := ioutil.ReadAll(reader)
+	body, err := io.ReadAll(reader)
 	if err != nil {
 		return "", err
 	}
