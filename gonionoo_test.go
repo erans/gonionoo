@@ -1,10 +1,11 @@
 package gonionoo
 
 import (
+	"encoding/json"
 	"testing"
 )
 
-var fingerprint = "D5F2C65F4131A1468D5B67A8838A9B7ED8C049E2"
+var fingerprint = "00045153816F644E78AD61BD2EDEFC7DA28587A4"
 var maxLimitForTest = "100"
 
 func TestGetSummaryNoQuery(t *testing.T) {
@@ -26,9 +27,9 @@ func TestGetSummaryInvalidQueryParameter(t *testing.T) {
 }
 
 func TestGetSummaryWithFingerprintQueryParameter(t *testing.T) {
-	// We are using the fingerprint of che (https://metrics.torproject.org/rs.html#details/D5F2C65F4131A1468D5B67A8838A9B7ED8C049E2)
+	// We are using the fingerprint of a currently running relay (fetched live from the API)
 	// a very solid running Tor node
-	summary, _, err := GetSummary(map[string]string{"fingerprint": fingerprint}, "")
+	summary, _, err := GetSummary(map[string]string{"lookup": fingerprint}, "")
 	if err != nil {
 		t.Error(err)
 	}
@@ -62,7 +63,7 @@ func TestGetDetailsNoQuery(t *testing.T) {
 }
 
 func TestGetDetailsWithFingerprintQueryParameter(t *testing.T) {
-	details, _, err := GetDetails(map[string]string{"fingerprint": fingerprint}, "")
+	details, _, err := GetDetails(map[string]string{"lookup": fingerprint}, "")
 	if err != nil {
 		t.Error(err)
 	}
@@ -81,7 +82,7 @@ func TestGetDetailsWithFingerprintQueryParameter(t *testing.T) {
 }
 
 func TestGetBandwidthWithFingerprintQueryParameter(t *testing.T) {
-	bandwidth, _, err := GetBandwidth(map[string]string{"fingerprint": fingerprint}, "")
+	bandwidth, _, err := GetBandwidth(map[string]string{"lookup": fingerprint}, "")
 	if err != nil {
 		t.Error(err)
 	}
@@ -100,7 +101,7 @@ func TestGetBandwidthWithFingerprintQueryParameter(t *testing.T) {
 }
 
 func TestGetWeightsWithFingerprintQueryParameter(t *testing.T) {
-	weights, _, err := GetWeights(map[string]string{"fingerprint": fingerprint}, "")
+	weights, _, err := GetWeights(map[string]string{"lookup": fingerprint}, "")
 	if err != nil {
 		t.Error(err)
 	}
@@ -167,5 +168,30 @@ func TestExecuteRequestWithUnknownMethod(t *testing.T) {
 	_, err := executeRequest("Unknown", nil, "", &result)
 	if err == nil {
 		t.Errorf("executeRequest with an unknown method didn't return an error")
+	}
+}
+
+func TestDetailsCrossVersionFields(t *testing.T) {
+	var v61 Details
+	if err := json.Unmarshal([]byte(`{"version":"6.1","build_revision":"abc","relays":[{"fingerprint":"f","as_number":"AS1","host_name":"a.tor","platform":"Tor 0.3","version":"0.3.3.9","recommended_version":true}]}`), &v61); err != nil {
+		t.Fatal(err)
+	}
+	if v61.BuildVersion != "abc" {
+		t.Errorf("build_revision not decoded: %q", v61.BuildVersion)
+	}
+	r := v61.Relays[0]
+	if r.ASNumber != "AS1" || r.HostName != "a.tor" || r.Platform != "Tor 0.3" || r.Version != "0.3.3.9" || !r.RecommendedVersion {
+		t.Errorf("v6.1 fields not decoded: %+v", r)
+	}
+
+	var v8 Details
+	if err := json.Unmarshal([]byte(`{"version":"8.3","relays":[{"fingerprint":"f","as":"AS1","overload_general_timestamp":1600000000,"family_cert":"c","family_ids":["x"]}],"bridges":[{"hashed_fingerprint":"h","blocklist":["cn"],"bridgedb_distributor":"https","recommended_version":false}]}`), &v8); err != nil {
+		t.Fatal(err)
+	}
+	if v8.Relays[0].AS != "AS1" || v8.Relays[0].OverloadGeneralTimestamp != 1600000000 || v8.Relays[0].FamilyCert != "c" || len(v8.Relays[0].FamilyIDs) != 1 {
+		t.Errorf("v8 relay fields not decoded: %+v", v8.Relays[0])
+	}
+	if b := v8.Bridges[0]; len(b.Blocklist) != 1 || b.BridgedBDistributor != "https" || b.RecommendedVersion {
+		t.Errorf("v8 bridge fields not decoded: %+v", b)
 	}
 }
